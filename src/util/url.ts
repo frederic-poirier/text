@@ -8,6 +8,8 @@ const TRACKING_PARAMS = [
     /^_ga$/i,
     /^ref$/i,
 ];
+const PAGE_EXTENSION = /\.(html?|shtml|xhtml|php\d?|aspx?|jsp|cfm)$/i;
+const INDEX_PAGE = /\/(index|default)\.[a-z0-9]+$/i;
 export function normalizePageUrl(input: string): string {
     const url = new URL(input); // throw si invalide
     url.hash = "";
@@ -20,6 +22,7 @@ export function normalizePageUrl(input: string): string {
     }
     // optionnel : ordre stable des query params
     url.searchParams.sort();
+    url.pathname = url.pathname.replace(INDEX_PAGE, "/").replace(PAGE_EXTENSION, "");
     // optionnel : trailing slash (sauf racine)
     if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
         url.pathname = url.pathname.slice(0, -1);

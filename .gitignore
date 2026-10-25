@@ -3,3 +3,5 @@ worker-configuration.d.ts
 .git
 public/fonts/
 node_modules
+.dev.vars*
+.env*

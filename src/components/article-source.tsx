@@ -1,15 +1,16 @@
 type ArticleSourceProps = {
     url: string;
     title: string;
+    href?: string;
 };
 
 function displayUrl(url: string) {
     return url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 }
 
-export function ArticleSource({ url, title }: ArticleSourceProps) {
+export function ArticleSource({ url, title, href = url }: ArticleSourceProps) {
     return (
-        <a class="article-source" href={url}>
+        <a class="article-source" href={href}>
             <span class="article-source-icon" aria-hidden="true">
                 <svg
                     viewBox="0 0 24 24"

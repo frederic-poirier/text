@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { ProcessedPage } from "..";
+import type { ProcessedPage } from "../process";
 
-type PageListRow = Omit<PageRow, "html">;
+export type PageListRow = Omit<PageRow, "html">;
 type PageRow = {
     url: string;
     html: string;
@@ -12,7 +12,7 @@ type PageRow = {
 
 export async function listPages(): Promise<PageListRow[]> {
     const { results } = await env.DB.prepare(
-        "SELECT url, title, description, read_at FROM Pages",
+        "SELECT url, title, description, read_at FROM Pages ORDER BY read_at DESC",
     ).all<PageListRow>();
     return results;
 }

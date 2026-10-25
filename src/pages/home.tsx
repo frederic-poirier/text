@@ -1,15 +1,36 @@
 import { Layout } from "../components/layout";
+import { ArrowButton } from "../components/arrow-button";
+import type { PageListRow } from "../db/pages";
 
-export function Home() {
+type HomeProps = {
+    pages: PageListRow[];
+};
+
+export function Home({ pages }: HomeProps) {
     return (
         <Layout>
-            <h1>Welcome home</h1>
-            <p>Here you can see the recent text you opened</p>
-            <form action="/fetch" method="post">
-                <label for="input-url">Fetch content</label>
-                <input type="url" id="input-url" name="url" />
-                <button>fetch</button>
+            <form class="url-bar" action="/fetch" method="post">
+                <input
+                    type="url"
+                    name="url"
+                    placeholder="Paste a URL to read"
+                    aria-label="URL"
+                    required
+                    autofocus
+                />
+                <ArrowButton label="Read" />
             </form>
+            {pages.length > 0 ? (
+                <ul class="page-list">
+                    {pages.map((page) => (
+                        <li>
+                            <a href={`/f/${page.url}`}>{page.title}</a>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p class="page-list-empty">Pages you read will show up here.</p>
+            )}
         </Layout>
     );
 }
