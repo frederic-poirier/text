@@ -13,6 +13,7 @@ export function Layout(props: { title?: string; progress?: LayoutProgress } & Pr
                 <meta name="theme-color" content="#fcfaf6" media="(prefers-color-scheme: light)" />
                 <meta name="theme-color" content="#181614" media="(prefers-color-scheme: dark)" />
                 <link rel="preload" href="/fonts/source-serif-4-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin="" />
+                <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
                 <link rel="stylesheet" href="/styles.css" />
             </head>
             <body>

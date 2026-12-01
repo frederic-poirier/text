@@ -1,6 +1,7 @@
 import { parseHTML } from "linkedom";
 import { highlightCode } from "./codeblock";
 import { renderDiagrams } from "./mermaid";
+import { lazyLoadMedia } from "./images";
 import { Marked, type Token } from "marked";
 
 function escapeHtml(text: string) {
@@ -32,6 +33,7 @@ export function renderText(markdown: string): string {
         if (href && /^https?:\/\//i.test(href)) a.setAttribute("href", `/f/${href}`);
     }
     renderDiagrams(document);
+    lazyLoadMedia(document);
     highlightCode(document);
     return document.body.innerHTML;
 }

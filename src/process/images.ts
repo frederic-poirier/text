@@ -26,6 +26,14 @@ function sourceOf(img: Element): string | null {
 
 // Points every image at /img/<hash> so the page no longer depends on the origin: the bytes are
 // copied to R2 after the response (see db/images.ts). Returns the images to copy.
+// Images and embeds load as they come near the screen; a book can hold hundreds of figures.
+export function lazyLoadMedia(doc: Document) {
+    for (const el of doc.querySelectorAll("img, iframe")) {
+        el.setAttribute("loading", "lazy");
+        if (el.tagName === "IMG") el.setAttribute("decoding", "async");
+    }
+}
+
 export async function localizeImages(doc: Document, baseUrl: string): Promise<PageImage[]> {
     for (const source of doc.querySelectorAll("picture > source")) source.remove();
     const images = new Map<string, PageImage>();
@@ -46,8 +54,7 @@ export async function localizeImages(doc: Document, baseUrl: string): Promise<Pa
         img.setAttribute("src", `/img/${hash}`);
         // width and height stay: they reserve the space, so the saved reading position holds.
         for (const attr of ["srcset", "sizes", "data-src", "data-srcset"]) img.removeAttribute(attr);
-        img.setAttribute("loading", "lazy");
-        img.setAttribute("decoding", "async");
     }
+    lazyLoadMedia(doc);
     return [...images.values()];
 }
