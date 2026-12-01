@@ -450,6 +450,19 @@ pre {
   scrollbar-color: var(--rule) transparent;
 }
 
+/* Token classes written by src/process/codeblock.ts; colors are the --shiki-token-* variables. */
+.shiki {
+  .k { color: var(--shiki-token-keyword); }
+  .s { color: var(--shiki-token-string); }
+  .f { color: var(--shiki-token-function); }
+  .c { color: var(--shiki-token-constant); }
+  .p { color: var(--shiki-token-parameter); }
+  .m { color: var(--shiki-token-comment); }
+  .o { color: var(--shiki-token-punctuation); }
+  .l { color: var(--shiki-token-link); }
+  .i { font-style: italic; }
+}
+
 @media (max-width: 40rem) {
   pre {
     margin-inline: -1.25rem;

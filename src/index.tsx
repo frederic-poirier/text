@@ -4,11 +4,11 @@ import { raw } from "hono/html";
 import { Home, type HomeItem } from "./pages/home";
 import { ArticlePage } from "./pages/article";
 import { normalizePageUrl } from "./util/url";
-import { createPage, deletePage, getPage, listPages, updatePage } from "./db/pages";
+import { createPage, deletePage, getPage, listPages, pageHtml, updatePage } from "./db/pages";
 import { processPage, RENDER_VERSION } from "./process";
 import { Login } from "./pages/login";
 import { checkPassword, requireAuth, startSession } from "./auth";
-import { createText, deleteText, getText, listTexts, updateTextHtml } from "./db/texts";
+import { createText, currentTextHtml, deleteText, getText, getTextBody, listTexts, saveTextHtml } from "./db/texts";
 import { renderText, textTitle } from "./process/text";
 import { Layout } from "./components/layout";
 import { parseProgress, saveProgress } from "./db/progress";
@@ -102,17 +102,18 @@ app.post("/delete", async (c) => {
 app.post("/texts", async (c) => {
     const body = await c.req.text();
     if (!body.trim()) return c.text("empty body", 400);
-    const id = await createText(body, textTitle(body, c.req.query("title")), renderText(body));
+    const id = await createText(body, textTitle(body, c.req.query("title")), renderText);
     return c.json({ id, url: `/t/${id}` });
 });
 
 app.get("/t/:id", async (c) => {
     const text = await getText(Number(c.req.param("id")));
     if (!text) return c.notFound();
-    let html = text.html;
-    if (!html || text.version < RENDER_VERSION) {
-        html = renderText(text.body);
-        await updateTextHtml(text.id, text.body, html);
+    let html = await currentTextHtml(text);
+    if (!html) {
+        const body = (await getTextBody(text.id)) ?? "";
+        html = renderText(body);
+        await saveTextHtml(text.id, body, html, text.html_key);
     }
     return c.render(
         <Layout
@@ -144,18 +145,20 @@ app.get("/f/*", async (c) => {
         const requested = c.req.path.slice("/f/".length);
         const url = normalizePageUrl(requested);
         const cached = await getPage(url);
-        if (cached && cached.version >= RENDER_VERSION) {
-            return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
+        const cachedHtml = cached && (await pageHtml(cached));
+        if (cached && cachedHtml && cached.version >= RENDER_VERSION) {
+            return c.render(<ArticlePage {...cached} html={cachedHtml}>{raw(cachedHtml)}</ArticlePage>);
         }
         if (cached) {
             // Rendered by an older processing: fetch again, or keep the old render if the page is gone.
             try {
                 const fresh = { ...(await processPage(new URL(requested).href)), url };
-                await updatePage(fresh);
+                await updatePage(fresh, cached.html_key);
                 await keepImages(c, fresh);
                 return c.render(<ArticlePage {...cached} {...fresh}>{raw(fresh.html)}</ArticlePage>);
-            } catch {
-                return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
+            } catch (error) {
+                if (!cachedHtml) throw error;
+                return c.render(<ArticlePage {...cached} html={cachedHtml}>{raw(cachedHtml)}</ArticlePage>);
             }
         }
 

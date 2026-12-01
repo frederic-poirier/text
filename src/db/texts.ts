@@ -1,42 +1,58 @@
 import { env } from "cloudflare:workers";
 import { RENDER_VERSION } from "../process";
+import { dropHtml, loadHtml, placeHtml } from "./html";
 
+// Everything a read needs. The markdown body is left out: a book's body is over a megabyte and
+// is only needed to render again.
 export type TextRow = {
     id: number;
-    created_at: string;
-    body: string;
     title: string | null;
     html: string | null;
-    read_at: string;
+    html_key: string | null;
+    version: number;
     progress_block: number | null;
     progress_offset: number | null;
-    version: number;
 };
 
 export type TextListRow = { id: number; title: string | null; read_at: string; progress_block: number | null };
 
-// D1 caps a row at 2 MB: past this, the html is not stored and is rendered on read instead.
-const MAX_STORED_HTML = 1_400_000;
+const htmlKey = (id: number) => `texts/${id}/v${RENDER_VERSION}.html`;
 
-export async function createText(body: string, title: string, html: string): Promise<number> {
-    const stored = body.length + html.length <= MAX_STORED_HTML ? html : null;
+export async function createText(body: string, title: string, render: (body: string) => string): Promise<number> {
     const row = await env.DB.prepare(
-        "INSERT INTO Texts (body, title, html, read_at, version) VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?) RETURNING id",
+        "INSERT INTO Texts (body, title, read_at, version) VALUES (?, ?, CURRENT_TIMESTAMP, 0) RETURNING id",
     )
-        .bind(body, title, stored, RENDER_VERSION)
+        .bind(body, title)
         .first<{ id: number }>();
+    await saveTextHtml(row!.id, body, render(body), null);
     return row!.id;
 }
 
 export async function getText(id: number): Promise<TextRow | null> {
-    return env.DB.prepare("UPDATE Texts SET read_at = CURRENT_TIMESTAMP WHERE id = ? RETURNING *")
+    return env.DB.prepare(
+        `UPDATE Texts SET read_at = CURRENT_TIMESTAMP WHERE id = ?
+        RETURNING id, title, html, html_key, version, progress_block, progress_offset`,
+    )
         .bind(id)
         .first<TextRow>();
 }
 
-export async function updateTextHtml(id: number, body: string, html: string): Promise<void> {
-    const stored = body.length + html.length <= MAX_STORED_HTML ? html : null;
-    await env.DB.prepare("UPDATE Texts SET html = ?, version = ? WHERE id = ?").bind(stored, RENDER_VERSION, id).run();
+export async function getTextBody(id: number): Promise<string | null> {
+    const row = await env.DB.prepare("SELECT body FROM Texts WHERE id = ?").bind(id).first<{ body: string }>();
+    return row?.body ?? null;
+}
+
+// Html of the current render version, or null when the text has to be rendered again.
+export async function currentTextHtml(text: TextRow): Promise<string | null> {
+    return text.version >= RENDER_VERSION ? loadHtml(text) : null;
+}
+
+export async function saveTextHtml(id: number, body: string, html: string, previousKey: string | null): Promise<void> {
+    const stored = await placeHtml(htmlKey(id), html, body.length);
+    await env.DB.prepare("UPDATE Texts SET html = ?, html_key = ?, version = ? WHERE id = ?")
+        .bind(stored.html, stored.html_key, RENDER_VERSION, id)
+        .run();
+    if (previousKey && previousKey !== stored.html_key) await dropHtml(previousKey);
 }
 
 export async function listTexts(): Promise<TextListRow[]> {
@@ -45,5 +61,6 @@ export async function listTexts(): Promise<TextListRow[]> {
 }
 
 export async function deleteText(id: number): Promise<void> {
-    await env.DB.prepare("DELETE FROM Texts WHERE id = ?").bind(id).run();
+    const row = await env.DB.prepare("DELETE FROM Texts WHERE id = ? RETURNING html_key").bind(id).first<{ html_key: string | null }>();
+    await dropHtml(row?.html_key);
 }

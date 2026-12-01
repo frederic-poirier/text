@@ -1,6 +1,6 @@
 export type PageImage = { hash: string; url: string };
 
-async function hashUrl(url: string): Promise<string> {
+export async function hashUrl(url: string): Promise<string> {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(url));
     return [...new Uint8Array(digest).slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

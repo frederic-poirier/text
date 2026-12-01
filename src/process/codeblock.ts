@@ -100,22 +100,53 @@ function languages(codes: Element[]): (string | null)[] {
     return codes.map((_, i) => (declared[i] ? loaded(declared[i]) : (dominant ?? guessed[i])));
 }
 
-// Tokens are colored with --shiki-token-* variables, defined in styles.css for each scheme.
+// Short class per token kind, colored in styles.css (.shiki .k, ...). Inline styles cost about
+// 40 bytes a token, which on a programming book was most of the page.
+const CLASSES: Record<string, string> = {
+    keyword: "k",
+    string: "s",
+    "string-expression": "s",
+    function: "f",
+    constant: "c",
+    parameter: "p",
+    comment: "m",
+    punctuation: "o",
+    link: "l",
+};
+
+function escapeHtml(text: string) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function tokensToHtml(lines: { content: string; color?: string; fontStyle?: number }[][]): string {
+    return lines
+        .map((line) => {
+            let html = "";
+            let open: string | null = null;
+            for (const token of line) {
+                const kind = token.color?.match(/--shiki-token-([a-z-]+)/)?.[1];
+                let cls = kind ? (CLASSES[kind] ?? null) : null;
+                if (token.fontStyle && token.fontStyle & 1) cls = cls ? `${cls} i` : "i";
+                if (cls !== open) {
+                    if (open) html += "</span>";
+                    if (cls) html += `<span class="${cls}">`;
+                    open = cls;
+                }
+                html += escapeHtml(token.content);
+            }
+            return open ? `${html}</span>` : html;
+        })
+        .join("\n");
+}
+
 export function highlightCode(doc: Document) {
     const codes = Array.from(doc.querySelectorAll("pre > code")).filter((code) => code.textContent);
     const langs = languages(codes);
     codes.forEach((code, i) => {
-        const text = code.textContent!;
         const lang = langs[i];
         if (!lang) return;
-        const holder = doc.createElement("div");
-        holder.innerHTML = highlighter().codeToHtml(text.replace(/\n$/, ""), {
-            lang,
-            theme: "page",
-        });
-        const highlighted = holder.querySelector("code");
-        if (!highlighted) return;
-        code.innerHTML = highlighted.innerHTML;
+        const tokens = highlighter().codeToTokensBase(code.textContent!.replace(/\n$/, ""), { lang, theme: "page" });
+        code.innerHTML = tokensToHtml(tokens);
         code.setAttribute("data-lang", lang);
         code.parentElement!.classList.add("shiki");
     });

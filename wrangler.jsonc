@@ -41,6 +41,11 @@
 			"binding": "IMAGE_STORE",
 			"bucket_name": "text-images",
 		},
+		// Rendered html of books and other texts too big for a D1 row.
+		{
+			"binding": "HTML_STORE",
+			"bucket_name": "text-html",
+		},
 	],
 	// Resizes images to the reading column before they are stored.
 	"images": {
