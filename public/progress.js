@@ -3,8 +3,7 @@
     const main = document.querySelector("main[data-kind]");
     if (!main) return;
     const { kind, key } = main.dataset;
-    // The position is restored below; the browser's own restoration would fight it (after an
-    // emptied page reloads, it remembers a scroll of 0).
+    // The position is restored below; the browser's own restoration would fight it.
     history.scrollRestoration = "manual";
     const blocks = () => Array.from(main.children);
     const saved = main.dataset.block === undefined ? null : { block: +main.dataset.block, offset: +main.dataset.offset };
@@ -31,8 +30,6 @@
     }
 
     function save(final) {
-        // An emptied page (see pagehide below) has no position left to report.
-        if ("emptied" in main.dataset) return;
         const progress = current();
         const json = JSON.stringify(progress);
         if (json === lastSent) return;
@@ -43,12 +40,14 @@
     }
 
     restore();
-    // Fonts load after the first layout and shift the blocks: restore again unless the reader moved.
+    // Fonts load after the first layout and shift the blocks: restore again once they are in, and
+    // at load, unless the reader moved.
     let moved = false;
     for (const event of ["wheel", "touchstart", "keydown", "mousedown"]) {
         window.addEventListener(event, () => (moved = true), { once: true, passive: true });
     }
     document.fonts?.ready.then(() => moved || restore());
+    window.addEventListener("load", () => moved || restore());
 
     let timer;
     window.addEventListener("scroll", () => {
@@ -57,18 +56,4 @@
     });
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && save(true));
     window.addEventListener("pagehide", () => save(true));
-
-    // The back/forward cache keeps a whole copy of every page left behind: for a book, tens of MB
-    // per visit, piling up in the tab. A heavy page empties itself as it goes into that cache,
-    // after saving the position, and reloads from the server if it is brought back.
-    const HEAVY_NODES = 5000;
-    window.addEventListener("pagehide", (event) => {
-        if (event.persisted && main.getElementsByTagName("*").length > HEAVY_NODES) {
-            main.replaceChildren();
-            main.dataset.emptied = "";
-        }
-    });
-    window.addEventListener("pageshow", (event) => {
-        if (event.persisted && "emptied" in main.dataset) location.reload();
-    });
 })();

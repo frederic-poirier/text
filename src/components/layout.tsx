@@ -25,6 +25,7 @@ export function Layout(props: { title?: string; progress?: LayoutProgress } & Pr
                 >
                     {props.children}
                 </main>
+                <script src="/nocache.js" defer />
                 {progress && <script src="/progress.js" defer />}
             </body>
         </html>

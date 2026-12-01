@@ -30,6 +30,13 @@ app.post("/login", async (c) => {
     return c.redirect("/");
 });
 
+// Pages are never cached by the browser, back/forward cache included: going back refetches the
+// page, which the server answers from its own cache. Each cached copy of a book held tens of MB.
+app.use("*", async (c, next) => {
+    await next();
+    if (c.res.headers.get("Content-Type")?.startsWith("text/html")) c.res.headers.set("Cache-Control", "no-store");
+});
+
 app.use("*", requireAuth);
 
 // Font files only reach a logged-in reader; the browser keeps them for a year.
