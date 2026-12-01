@@ -1,5 +1,4 @@
 import { Layout } from "../components/layout";
-import { ArrowButton } from "../components/arrow-button";
 
 export type HomeItem = {
     kind: "f" | "t";
@@ -54,13 +53,16 @@ export function Home({ items }: { items: HomeItem[] }) {
     const history = items.filter((item) => !resume.includes(item));
     return (
         <Layout>
-            {items.length === 0 && <p class="page-list-empty">Pages and texts you read will show up here.</p>}
+            {/* Filled by paste.js: the link in the clipboard, or a button to read it. */}
+            <div class="clip" hidden>
+                <a class="clip-link" hidden></a>
+                <button type="button" class="clip-paste" hidden>
+                    Paste a link
+                </button>
+            </div>
+            {items.length === 0 && <p class="page-list-empty">Copy a link, then come back here to read it.</p>}
             <List title="Continue reading" items={resume} />
             <List title={resume.length ? "History" : undefined} items={history} />
-            <form class="url-bar" action="/fetch" method="post">
-                <input type="url" name="url" placeholder="Paste a URL to read" aria-label="URL" required autofocus />
-                <ArrowButton label="Read" />
-            </form>
             <script src="/paste.js" defer />
         </Layout>
     );

@@ -13,7 +13,7 @@ import hljsSql from "highlight.js/lib/languages/sql";
 import hljsTypescript from "highlight.js/lib/languages/typescript";
 import hljsXml from "highlight.js/lib/languages/xml";
 import hljsYaml from "highlight.js/lib/languages/yaml";
-import { createHighlighterCoreSync } from "shiki/core";
+import { createCssVariablesTheme, createHighlighterCoreSync } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import bash from "@shikijs/langs/bash";
 import c from "@shikijs/langs/c";
@@ -37,17 +37,21 @@ import tsx from "@shikijs/langs/tsx";
 import typescript from "@shikijs/langs/typescript";
 import xml from "@shikijs/langs/xml";
 import yaml from "@shikijs/langs/yaml";
-import light from "@shikijs/themes/vitesse-light";
-import dark from "@shikijs/themes/vitesse-dark";
 
 // TextMate grammars (the ones VS Code uses) tokenize far more than highlight.js: identifiers,
 // properties, calls and punctuation all get a color. The JS regex engine avoids loading WASM.
+// Token colors come from the page palette (styles.css), not from a VS Code theme, so code
+// matches the paper and terracotta tones in both schemes.
+const theme = createCssVariablesTheme({ name: "page", fontStyle: true });
+// Operators read as punctuation: in the keyword color they made the code a wall of terracotta.
+theme.tokenColors!.push({ scope: ["keyword.operator", "storage.type.function.arrow"], settings: { foreground: "var(--shiki-token-punctuation)" } });
+
 // Built on first use rather than at import: Workers cap the startup time of the script.
 let instance: ReturnType<typeof createHighlighterCoreSync> | undefined;
 function highlighter() {
     instance ??= createHighlighterCoreSync({
         engine: createJavaScriptRegexEngine(),
-        themes: [light, dark],
+        themes: [theme],
         langs: [bash, c, cpp, css, diff, docker, go, html, ini, java, javascript, json, jsx, markdown, python, rust, sql, toml, tsx, typescript, xml, yaml],
     });
     return instance;
@@ -96,7 +100,7 @@ function languages(codes: Element[]): (string | null)[] {
     return codes.map((_, i) => (declared[i] ? loaded(declared[i]) : (dominant ?? guessed[i])));
 }
 
-// Each token carries both colors as --shiki-light / --shiki-dark; the CSS picks one per scheme.
+// Tokens are colored with --shiki-token-* variables, defined in styles.css for each scheme.
 export function highlightCode(doc: Document) {
     const codes = Array.from(doc.querySelectorAll("pre > code")).filter((code) => code.textContent);
     const langs = languages(codes);
@@ -107,8 +111,7 @@ export function highlightCode(doc: Document) {
         const holder = doc.createElement("div");
         holder.innerHTML = highlighter().codeToHtml(text.replace(/\n$/, ""), {
             lang,
-            themes: { light: "vitesse-light", dark: "vitesse-dark" },
-            defaultColor: false,
+            theme: "page",
         });
         const highlighted = holder.querySelector("code");
         if (!highlighted) return;

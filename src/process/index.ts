@@ -6,7 +6,7 @@ import { localizeImages, type PageImage } from "./images";
 import { Defuddle } from "defuddle/node";
 
 // Bump when the processing changes: stored pages and texts below it get rendered again.
-export const RENDER_VERSION = 3;
+export const RENDER_VERSION = 4;
 
 // Some sites (Wikipedia, ...) refuse requests without a User-Agent.
 export const USER_AGENT = "Mozilla/5.0 (compatible; TextReader/1.0)";

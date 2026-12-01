@@ -139,11 +139,6 @@ app.post("/progress", async (c) => {
     return (await saveProgress(body.kind, body.key, progress)) ? c.body(null, 204) : c.notFound();
 });
 
-app.post("/fetch", async (c) => {
-    const url = (await c.req.formData()).get("url");
-    return c.redirect(`/f/${url}`);
-});
-
 app.get("/f/*", async (c) => {
     try {
         const requested = c.req.path.slice("/f/".length);
