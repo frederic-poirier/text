@@ -12,6 +12,9 @@ import { createText, deleteText, getText, listTexts, updateTextHtml } from "./db
 import { renderText, textTitle } from "./process/text";
 import { Layout } from "./components/layout";
 import { parseProgress, saveProgress } from "./db/progress";
+import { imageUrl, registerImages, storeImage, storeImages } from "./db/images";
+import type { ProcessedPage } from "./process";
+import type { Context } from "hono";
 
 const app = new Hono();
 
@@ -36,6 +39,31 @@ app.get("/fonts/*", async (c) => {
     const response = new Response(asset.body, asset);
     response.headers.set("Cache-Control", "private, max-age=31536000, immutable");
     return response;
+});
+
+// Image bytes are copied to R2 after the response is sent, so a new page opens as fast as before.
+async function keepImages(c: Context, page: ProcessedPage) {
+    await registerImages(page.images);
+    c.executionCtx.waitUntil(storeImages(page.images));
+}
+
+// Stored copy when there is one; until then the origin, while the copy is retried.
+app.get("/img/:hash{[0-9a-f]+}", async (c) => {
+    const hash = c.req.param("hash");
+    const object = await env.IMAGE_STORE.get(hash);
+    if (object) {
+        return new Response(object.body, {
+            headers: {
+                "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream",
+                "Cache-Control": "private, max-age=31536000, immutable",
+                ETag: object.httpEtag,
+            },
+        });
+    }
+    const url = await imageUrl(hash);
+    if (!url) return c.notFound();
+    c.executionCtx.waitUntil(storeImage({ hash, url }).catch(() => {}));
+    return c.redirect(url, 302);
 });
 
 app.get("/", async (c) => {
@@ -129,6 +157,7 @@ app.get("/f/*", async (c) => {
             try {
                 const fresh = { ...(await processPage(new URL(requested).href)), url };
                 await updatePage(fresh);
+                await keepImages(c, fresh);
                 return c.render(<ArticlePage {...cached} {...fresh}>{raw(fresh.html)}</ArticlePage>);
             } catch {
                 return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
@@ -137,8 +166,10 @@ app.get("/f/*", async (c) => {
 
         const page = { ...(await processPage(new URL(requested).href)), url };
         await createPage(page);
+        await keepImages(c, page);
         return c.render(<ArticlePage {...page}>{raw(page.html)}</ArticlePage>);
-    } catch {
+    } catch (error) {
+        console.error("page failed", c.req.path, error);
         return c.text("fail to get the page", 400);
     }
 });

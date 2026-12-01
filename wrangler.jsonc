@@ -35,6 +35,17 @@
 			"database_id": "fbe46633-1aa7-45aa-8043-f51cb20dca6e"
 		}
 	],
+	// Copies of the images of fetched pages, served from /img/<hash>.
+	"r2_buckets": [
+		{
+			"binding": "IMAGE_STORE",
+			"bucket_name": "text-images",
+		},
+	],
+	// Resizes images to the reading column before they are stored.
+	"images": {
+		"binding": "IMAGES",
+	},
 	/**
    * Smart Placement
    * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

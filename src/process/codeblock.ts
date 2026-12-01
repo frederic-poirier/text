@@ -42,11 +42,16 @@ import dark from "@shikijs/themes/vitesse-dark";
 
 // TextMate grammars (the ones VS Code uses) tokenize far more than highlight.js: identifiers,
 // properties, calls and punctuation all get a color. The JS regex engine avoids loading WASM.
-const highlighter = createHighlighterCoreSync({
-    engine: createJavaScriptRegexEngine(),
-    themes: [light, dark],
-    langs: [bash, c, cpp, css, diff, docker, go, html, ini, java, javascript, json, jsx, markdown, python, rust, sql, toml, tsx, typescript, xml, yaml],
-});
+// Built on first use rather than at import: Workers cap the startup time of the script.
+let instance: ReturnType<typeof createHighlighterCoreSync> | undefined;
+function highlighter() {
+    instance ??= createHighlighterCoreSync({
+        engine: createJavaScriptRegexEngine(),
+        themes: [light, dark],
+        langs: [bash, c, cpp, css, diff, docker, go, html, ini, java, javascript, json, jsx, markdown, python, rust, sql, toml, tsx, typescript, xml, yaml],
+    });
+    return instance;
+}
 
 // highlight.js only guesses the language of unlabeled blocks (many sites, go.dev included, don't
 // label them); Shiki does the coloring. The guess is kept only past a relevance threshold.
@@ -73,7 +78,7 @@ function declaredLanguage(code: Element): string | null {
 }
 
 function loaded(name: string | null): string | null {
-    return name && highlighter.getLoadedLanguages().includes(name) ? name : null;
+    return name && highlighter().getLoadedLanguages().includes(name) ? name : null;
 }
 
 // Unlabeled blocks are guessed one by one, then a page-wide vote: when most confident guesses
@@ -100,7 +105,7 @@ export function highlightCode(doc: Document) {
         const lang = langs[i];
         if (!lang) return;
         const holder = doc.createElement("div");
-        holder.innerHTML = highlighter.codeToHtml(text.replace(/\n$/, ""), {
+        holder.innerHTML = highlighter().codeToHtml(text.replace(/\n$/, ""), {
             lang,
             themes: { light: "vitesse-light", dark: "vitesse-dark" },
             defaultColor: false,
