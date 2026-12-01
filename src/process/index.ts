@@ -1,10 +1,11 @@
 import { parseHTML } from "linkedom";
 import { redirectLink } from "./link";
 import { highlightCode } from "./codeblock";
+import { renderDiagrams } from "./mermaid";
 import { Defuddle } from "defuddle/node";
 
 // Bump when the processing changes: stored pages and texts below it get rendered again.
-export const RENDER_VERSION = 1;
+export const RENDER_VERSION = 2;
 
 export type ProcessedPage = {
     url: string;
@@ -23,6 +24,7 @@ export async function processPage(url: string): Promise<ProcessedPage> {
     const { document: cleaned } = parseHTML(`<html><body>${result.content}</body></html>`);
 
     redirectLink(url, cleaned);
+    renderDiagrams(cleaned);
     highlightCode(cleaned);
 
     return {

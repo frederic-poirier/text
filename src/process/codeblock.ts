@@ -61,6 +61,7 @@ function guess(text: string): string | null {
 
 const ALIASES: Record<string, string> = { shell: "bash", console: "bash", dockerfile: "docker", golang: "go", rs: "rust", conf: "ini" };
 
+// The language a block declares, normalized, whether or not Shiki knows it.
 function declaredLanguage(code: Element): string | null {
     const raw =
         code.getAttribute("data-lang") ??
@@ -68,8 +69,7 @@ function declaredLanguage(code: Element): string | null {
         code.className.match(/(?:language|lang)-(\S+)/)?.[1] ??
         code.parentElement?.className.match(/(?:language|lang)-(\S+)/)?.[1];
     if (!raw) return null;
-    const name = ALIASES[raw.toLowerCase()] ?? raw.toLowerCase();
-    return highlighter.getLoadedLanguages().includes(name) ? name : null;
+    return ALIASES[raw.toLowerCase()] ?? raw.toLowerCase();
 }
 
 function loaded(name: string | null): string | null {
@@ -78,7 +78,8 @@ function loaded(name: string | null): string | null {
 
 // Unlabeled blocks are guessed one by one, then a page-wide vote: when most confident guesses
 // agree (a Go tutorial), that language goes to every unlabeled block, short ones included,
-// which fixes the odd snippet mistaken for css or rust.
+// which fixes the odd snippet mistaken for css or rust. A block labeled with a language Shiki
+// lacks (mermaid, text, ...) stays plain.
 function languages(codes: Element[]): (string | null)[] {
     const declared = codes.map(declaredLanguage);
     const guessed = codes.map((code, i) => (declared[i] ? null : loaded(guess(code.textContent ?? ""))));
@@ -87,12 +88,10 @@ function languages(codes: Element[]): (string | null)[] {
     const total = [...counts.values()].reduce((a, b) => a + b, 0);
     const [top, topCount] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
     const dominant = total >= 3 && topCount / total >= 0.7 ? top : null;
-    return codes.map((_, i) => declared[i] ?? dominant ?? guessed[i]);
+    return codes.map((_, i) => (declared[i] ? loaded(declared[i]) : (dominant ?? guessed[i])));
 }
 
 // Each token carries both colors as --shiki-light / --shiki-dark; the CSS picks one per scheme.
-// Unlabeled blocks get a guess; a low-confidence one stays plain, since a wrong guess reads worse
-// than no color.
 export function highlightCode(doc: Document) {
     const codes = Array.from(doc.querySelectorAll("pre > code")).filter((code) => code.textContent);
     const langs = languages(codes);
