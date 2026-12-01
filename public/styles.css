@@ -1,4 +1,5 @@
-/* Fonts: self-hosted latin subsets of variable fonts (weight + optical size axes). */
+/* Fonts: serif for reading, a grotesque for titles and interface. Served behind the login
+   (see run_worker_first in wrangler.jsonc): Neue Montreal is licensed for personal use only. */
 @font-face {
   font-family: "Source Serif";
   src: url("/fonts/source-serif-4-latin-opsz-normal.woff2") format("woff2");
@@ -16,9 +17,25 @@
 }
 
 @font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter-latin-opsz-normal.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Neue Montreal";
+  src: url("/fonts/PPNeueMontreal-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Neue Montreal";
+  src: url("/fonts/PPNeueMontreal-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Neue Montreal";
+  src: url("/fonts/PPNeueMontreal-Semibold.woff2") format("woff2");
+  font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
@@ -46,7 +63,7 @@
   --selection: hsl(42 90% 75% / 0.45);
 
   --serif: "Source Serif", "Charter", "Iowan Old Style", Georgia, serif;
-  --sans: "Inter", system-ui, sans-serif;
+  --sans: "Neue Montreal", "Helvetica Neue", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 
   --measure: 38rem;
@@ -152,22 +169,24 @@ h4,
 h5,
 h6 {
   margin-block: 2.25em 0.6em;
-  font-weight: 650;
+  font-family: var(--sans);
+  font-weight: 500;
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--ink);
   text-wrap: balance;
 }
 
 h1 {
-  font-size: clamp(2rem, 1.6rem + 1.8vw, 2.625rem);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.125rem, 1.6rem + 2vw, 2.875rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
 }
 
 h2 {
   font-size: 1.5rem;
+  letter-spacing: -0.02em;
 }
 
 h3 {
@@ -178,6 +197,7 @@ h4,
 h5,
 h6 {
   font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 h6 {
@@ -610,4 +630,17 @@ body:has(.url-bar) {
   font-size: 0.875rem;
   text-align: center;
   color: hsl(0 65% 50%);
+}
+
+/* ---------- Diagrams (Mermaid, rendered to SVG on the server) ---------- */
+
+figure.diagram {
+  margin-block: 2rem;
+  overflow-x: auto;
+  text-align: center;
+
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
 }

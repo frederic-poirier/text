@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { env } from "cloudflare:workers";
 import { raw } from "hono/html";
 import { Home, type HomeItem } from "./pages/home";
 import { ArticlePage } from "./pages/article";
@@ -27,6 +28,15 @@ app.post("/login", async (c) => {
 });
 
 app.use("*", requireAuth);
+
+// Font files only reach a logged-in reader; the browser keeps them for a year.
+app.get("/fonts/*", async (c) => {
+    const asset = await env.ASSETS.fetch(c.req.raw);
+    if (!asset.ok) return asset;
+    const response = new Response(asset.body, asset);
+    response.headers.set("Cache-Control", "private, max-age=31536000, immutable");
+    return response;
+});
 
 app.get("/", async (c) => {
     const [pages, texts] = await Promise.all([listPages(), listTexts()]);

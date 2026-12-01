@@ -18,6 +18,8 @@
 	"assets": {
 		"binding": "ASSETS",
 		"directory": "./public",
+		// Fonts go through the Worker so they sit behind the login (personal-use license).
+		"run_worker_first": ["/fonts/*"],
 	},
 	"observability": {
 		"enabled": true,
