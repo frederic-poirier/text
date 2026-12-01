@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import { raw } from "hono/html";
-import { Home } from "./pages/home";
+import { Home, type HomeItem } from "./pages/home";
 import { ArticlePage } from "./pages/article";
 import { normalizePageUrl } from "./util/url";
-import { createPage, getPage, listPages } from "./db/pages";
-import { processPage } from "./process";
+import { createPage, deletePage, getPage, listPages, updatePage } from "./db/pages";
+import { processPage, RENDER_VERSION } from "./process";
 import { Login } from "./pages/login";
 import { checkPassword, requireAuth, startSession } from "./auth";
+import { createText, deleteText, getText, listTexts, updateTextHtml } from "./db/texts";
+import { renderText, textTitle } from "./process/text";
+import { Layout } from "./components/layout";
+import { parseProgress, saveProgress } from "./db/progress";
 
 const app = new Hono();
 
@@ -24,7 +28,78 @@ app.post("/login", async (c) => {
 
 app.use("*", requireAuth);
 
-app.get("/", async (c) => c.render(<Home pages={await listPages()} />));
+app.get("/", async (c) => {
+    const [pages, texts] = await Promise.all([listPages(), listTexts()]);
+    const items: HomeItem[] = [
+        ...pages.map((p) => ({
+            kind: "f" as const,
+            key: p.url,
+            href: `/f/${p.url}`,
+            title: p.title,
+            read_at: p.read_at,
+            reading: p.progress_block !== null,
+        })),
+        ...texts.map((t) => ({
+            kind: "t" as const,
+            key: String(t.id),
+            href: `/t/${t.id}`,
+            title: t.title || `Text ${t.id}`,
+            read_at: t.read_at,
+            reading: t.progress_block !== null,
+        })),
+    ].sort((a, b) => b.read_at.localeCompare(a.read_at));
+    return c.render(<Home items={items} />);
+});
+
+app.post("/delete", async (c) => {
+    const form = await c.req.formData();
+    const key = form.get("key");
+    if (typeof key === "string") {
+        if (form.get("kind") === "t") await deleteText(Number(key));
+        else if (form.get("kind") === "f") await deletePage(key);
+    }
+    return c.redirect("/");
+});
+
+app.post("/texts", async (c) => {
+    const body = await c.req.text();
+    if (!body.trim()) return c.text("empty body", 400);
+    const id = await createText(body, textTitle(body, c.req.query("title")), renderText(body));
+    return c.json({ id, url: `/t/${id}` });
+});
+
+app.get("/t/:id", async (c) => {
+    const text = await getText(Number(c.req.param("id")));
+    if (!text) return c.notFound();
+    let html = text.html;
+    if (!html || text.version < RENDER_VERSION) {
+        html = renderText(text.body);
+        await updateTextHtml(text.id, text.body, html);
+    }
+    return c.render(
+        <Layout
+            title={text.title || `Text ${text.id}`}
+            progress={{ kind: "t", key: String(text.id), block: text.progress_block, offset: text.progress_offset }}
+        >
+            {raw(html)}
+        </Layout>,
+    );
+});
+
+// Body is text/plain JSON because sendBeacon can't set a JSON content type.
+app.post("/progress", async (c) => {
+    let body: { kind?: unknown; key?: unknown; progress?: unknown };
+    try {
+        body = JSON.parse(await c.req.text());
+    } catch {
+        return c.text("bad body", 400);
+    }
+    const progress = parseProgress(body.progress);
+    if ((body.kind !== "f" && body.kind !== "t") || typeof body.key !== "string" || progress === undefined) {
+        return c.text("bad body", 400);
+    }
+    return (await saveProgress(body.kind, body.key, progress)) ? c.body(null, 204) : c.notFound();
+});
 
 app.post("/fetch", async (c) => {
     const url = (await c.req.formData()).get("url");
@@ -36,7 +111,19 @@ app.get("/f/*", async (c) => {
         const requested = c.req.path.slice("/f/".length);
         const url = normalizePageUrl(requested);
         const cached = await getPage(url);
-        if (cached) return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
+        if (cached && cached.version >= RENDER_VERSION) {
+            return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
+        }
+        if (cached) {
+            // Rendered by an older processing: fetch again, or keep the old render if the page is gone.
+            try {
+                const fresh = { ...(await processPage(new URL(requested).href)), url };
+                await updatePage(fresh);
+                return c.render(<ArticlePage {...cached} {...fresh}>{raw(fresh.html)}</ArticlePage>);
+            } catch {
+                return c.render(<ArticlePage {...cached}>{raw(cached.html)}</ArticlePage>);
+            }
+        }
 
         const page = { ...(await processPage(new URL(requested).href)), url };
         await createPage(page);

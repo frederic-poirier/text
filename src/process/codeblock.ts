@@ -1,15 +1,115 @@
-import hljs from "highlight.js";
+import hljs from "highlight.js/lib/core";
+import hljsBash from "highlight.js/lib/languages/bash";
+import hljsC from "highlight.js/lib/languages/c";
+import hljsCpp from "highlight.js/lib/languages/cpp";
+import hljsCss from "highlight.js/lib/languages/css";
+import hljsGo from "highlight.js/lib/languages/go";
+import hljsJava from "highlight.js/lib/languages/java";
+import hljsJavascript from "highlight.js/lib/languages/javascript";
+import hljsJson from "highlight.js/lib/languages/json";
+import hljsPython from "highlight.js/lib/languages/python";
+import hljsRust from "highlight.js/lib/languages/rust";
+import hljsSql from "highlight.js/lib/languages/sql";
+import hljsTypescript from "highlight.js/lib/languages/typescript";
+import hljsXml from "highlight.js/lib/languages/xml";
+import hljsYaml from "highlight.js/lib/languages/yaml";
+import { createHighlighterCoreSync } from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import bash from "@shikijs/langs/bash";
+import c from "@shikijs/langs/c";
+import cpp from "@shikijs/langs/cpp";
+import css from "@shikijs/langs/css";
+import diff from "@shikijs/langs/diff";
+import docker from "@shikijs/langs/docker";
+import go from "@shikijs/langs/go";
+import html from "@shikijs/langs/html";
+import ini from "@shikijs/langs/ini";
+import java from "@shikijs/langs/java";
+import javascript from "@shikijs/langs/javascript";
+import json from "@shikijs/langs/json";
+import jsx from "@shikijs/langs/jsx";
+import markdown from "@shikijs/langs/markdown";
+import python from "@shikijs/langs/python";
+import rust from "@shikijs/langs/rust";
+import sql from "@shikijs/langs/sql";
+import toml from "@shikijs/langs/toml";
+import tsx from "@shikijs/langs/tsx";
+import typescript from "@shikijs/langs/typescript";
+import xml from "@shikijs/langs/xml";
+import yaml from "@shikijs/langs/yaml";
+import light from "@shikijs/themes/vitesse-light";
+import dark from "@shikijs/themes/vitesse-dark";
 
+// TextMate grammars (the ones VS Code uses) tokenize far more than highlight.js: identifiers,
+// properties, calls and punctuation all get a color. The JS regex engine avoids loading WASM.
+const highlighter = createHighlighterCoreSync({
+    engine: createJavaScriptRegexEngine(),
+    themes: [light, dark],
+    langs: [bash, c, cpp, css, diff, docker, go, html, ini, java, javascript, json, jsx, markdown, python, rust, sql, toml, tsx, typescript, xml, yaml],
+});
+
+// highlight.js only guesses the language of unlabeled blocks (many sites, go.dev included, don't
+// label them); Shiki does the coloring. The guess is kept only past a relevance threshold.
+const guessable = { bash: hljsBash, c: hljsC, cpp: hljsCpp, css: hljsCss, go: hljsGo, java: hljsJava, javascript: hljsJavascript, json: hljsJson, python: hljsPython, rust: hljsRust, sql: hljsSql, typescript: hljsTypescript, xml: hljsXml, yaml: hljsYaml };
+for (const [name, grammar] of Object.entries(guessable)) hljs.registerLanguage(name, grammar);
+const MIN_RELEVANCE = 5;
+
+function guess(text: string): string | null {
+    const result = hljs.highlightAuto(text);
+    return result.language && result.relevance >= MIN_RELEVANCE ? result.language : null;
+}
+
+const ALIASES: Record<string, string> = { shell: "bash", console: "bash", dockerfile: "docker", golang: "go", rs: "rust", conf: "ini" };
+
+function declaredLanguage(code: Element): string | null {
+    const raw =
+        code.getAttribute("data-lang") ??
+        code.parentElement?.getAttribute("data-lang") ??
+        code.className.match(/(?:language|lang)-(\S+)/)?.[1] ??
+        code.parentElement?.className.match(/(?:language|lang)-(\S+)/)?.[1];
+    if (!raw) return null;
+    const name = ALIASES[raw.toLowerCase()] ?? raw.toLowerCase();
+    return highlighter.getLoadedLanguages().includes(name) ? name : null;
+}
+
+function loaded(name: string | null): string | null {
+    return name && highlighter.getLoadedLanguages().includes(name) ? name : null;
+}
+
+// Unlabeled blocks are guessed one by one, then a page-wide vote: when most confident guesses
+// agree (a Go tutorial), that language goes to every unlabeled block, short ones included,
+// which fixes the odd snippet mistaken for css or rust.
+function languages(codes: Element[]): (string | null)[] {
+    const declared = codes.map(declaredLanguage);
+    const guessed = codes.map((code, i) => (declared[i] ? null : loaded(guess(code.textContent ?? ""))));
+    const counts = new Map<string, number>();
+    for (const lang of guessed) if (lang) counts.set(lang, (counts.get(lang) ?? 0) + 1);
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const [top, topCount] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+    const dominant = total >= 3 && topCount / total >= 0.7 ? top : null;
+    return codes.map((_, i) => declared[i] ?? dominant ?? guessed[i]);
+}
+
+// Each token carries both colors as --shiki-light / --shiki-dark; the CSS picks one per scheme.
+// Unlabeled blocks get a guess; a low-confidence one stays plain, since a wrong guess reads worse
+// than no color.
 export function highlightCode(doc: Document) {
-    const codes = doc.querySelectorAll("pre > code");
-    for (const code of codes) {
-        if (!code.textContent) continue;
-        const lang = code.getAttribute("data-lang");
-        const highlightedCode =
-            lang && hljs.getLanguage(lang)
-                ? hljs.highlight(code.textContent, { language: lang }).value
-                : hljs.highlightAuto(code.textContent).value;
-        code.classList.add("hljs");
-        code.innerHTML = highlightedCode;
-    }
+    const codes = Array.from(doc.querySelectorAll("pre > code")).filter((code) => code.textContent);
+    const langs = languages(codes);
+    codes.forEach((code, i) => {
+        const text = code.textContent!;
+        const lang = langs[i];
+        if (!lang) return;
+        const holder = doc.createElement("div");
+        holder.innerHTML = highlighter.codeToHtml(text.replace(/\n$/, ""), {
+            lang,
+            themes: { light: "vitesse-light", dark: "vitesse-dark" },
+            defaultColor: false,
+        });
+        const highlighted = holder.querySelector("code");
+        if (!highlighted) return;
+        code.innerHTML = highlighted.innerHTML;
+        code.setAttribute("data-lang", lang);
+        code.parentElement!.classList.add("shiki");
+    });
 }

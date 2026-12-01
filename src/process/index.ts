@@ -3,6 +3,9 @@ import { redirectLink } from "./link";
 import { highlightCode } from "./codeblock";
 import { Defuddle } from "defuddle/node";
 
+// Bump when the processing changes: stored pages and texts below it get rendered again.
+export const RENDER_VERSION = 1;
+
 export type ProcessedPage = {
     url: string;
     title: string;
